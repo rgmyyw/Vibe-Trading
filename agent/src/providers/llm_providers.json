@@ -363,7 +363,12 @@
     "label": "Zhipu",
     "api_key_env": "ZHIPU_API_KEY",
     "base_url_env": "ZHIPU_BASE_URL",
-    "default_model": "glm-5.1",
+    "default_model": "glm-5.4",
+    "model_options": [
+      "glm-5.4",
+      "glm-5.3",
+      "glm-5.3-flash"
+    ],
     "default_base_url": "https://open.bigmodel.cn/api/paas/v4",
     "api_key_required": true,
     "capabilities": {
@@ -382,7 +387,12 @@
     "label": "GLM (Zhipu)",
     "api_key_env": "ZHIPU_API_KEY",
     "base_url_env": "ZHIPU_BASE_URL",
-    "default_model": "glm-5.1",
+    "default_model": "glm-5.4",
+    "model_options": [
+      "glm-5.4",
+      "glm-5.3",
+      "glm-5.3-flash"
+    ],
     "default_base_url": "https://open.bigmodel.cn/api/paas/v4",
     "api_key_required": true,
     "capabilities": {

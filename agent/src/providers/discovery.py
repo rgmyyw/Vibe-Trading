@@ -201,6 +201,11 @@ async def _list_openai_codex_models(provider: LLMProviderOption) -> LLMModelsRes
         return fallback
 
 
+# Direct pickers stay on the catalog list instead of live discovery: Zhipu's
+# /models still advertises retired IDs (glm-5.1 is served by glm-5.3).
+_CURATED_PICKER_PROVIDERS = frozenset({"minimax", "zhipu", "glm"})
+
+
 async def _list_provider_models(
     provider: LLMProviderOption,
     *,
@@ -210,8 +215,11 @@ async def _list_provider_models(
 ) -> LLMModelsResponse:
     """Best-effort live model discovery with a safe editable fallback."""
     fallback = LLMModelsResponse(provider=provider.name, models=[provider.default_model], source="default")
-    # Keep the direct MiniMax picker curated; custom endpoints still discover.
-    if provider.name == "minimax" and base_url.rstrip("/") in provider.base_url_options:
+    # Keep the direct picker curated on official endpoints; custom endpoints still discover.
+    if provider.name in _CURATED_PICKER_PROVIDERS and base_url.rstrip("/") in {
+        provider.default_base_url,
+        *provider.base_url_options,
+    }:
         fallback.models = provider.model_options or fallback.models
         return fallback
     if provider.auth_type in {"oauth", "gh_cli"}:
