@@ -135,7 +135,16 @@ def _host_without_port(host: str) -> str:
 def _is_allowed_loopback_host(host: str) -> bool:
     """Return whether *host* is allowed for loopback-trusted API requests."""
     normalized = _host_without_port(host)
-    return normalized in _DEFAULT_LOOPBACK_HOSTS or normalized in _get_extra_loopback_hosts()
+    if normalized in _DEFAULT_LOOPBACK_HOSTS or normalized in _get_extra_loopback_hosts():
+        return True
+    # LAN trust: a Host header naming a private LAN IP (e.g. the machine's
+    # own 192.168.x address) is the same trust decision as _is_local_client.
+    if _trust_lan_clients():
+        try:
+            return ipaddress.ip_address(normalized).is_private
+        except ValueError:
+            return False
+    return False
 
 
 def _is_loopback_bind_host(host: str) -> bool:
@@ -508,7 +517,7 @@ def _is_local_client(request: Request) -> bool:
         return False
     if ip.is_loopback:
         return True
-    return _trusted_docker_loopback_ip(ip)
+    return _trusted_docker_loopback_ip(ip) or _trusted_lan_client(ip)
 
 
 # ============================================================================
@@ -544,6 +553,16 @@ def _trusted_docker_loopback_ip(ip: ipaddress._BaseAddress) -> bool:
         return False
     gateway_fn = _host_attr("_default_gateway_ips", _default_gateway_ips)
     return ip in gateway_fn()
+
+
+def _trust_lan_clients() -> bool:
+    """Return whether private LAN (RFC1918) clients are treated as local."""
+    return get_env_config().api.vibe_trading_trust_lan
+
+
+def _trusted_lan_client(ip: ipaddress._BaseAddress) -> bool:
+    """Return whether an IP is a private LAN client when LAN trust is enabled."""
+    return _trust_lan_clients() and ip.is_private
 
 
 def _shell_tools_enabled_for_request(request: Request, *, policy: ToolPolicy) -> bool:

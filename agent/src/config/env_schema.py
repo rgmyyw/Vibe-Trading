@@ -365,6 +365,11 @@ class APIConfig(_EnvBase):
     vibe_trading_trust_docker_loopback: EnvBool = Field(
         alias="VIBE_TRADING_TRUST_DOCKER_LOOPBACK", default=False,
     )
+    # Opt-in: treat private LAN (RFC1918) clients as trusted local callers,
+    # same as loopback. Unset keeps the stock loopback-only contract.
+    vibe_trading_trust_lan: EnvBool = Field(
+        alias="VIBE_TRADING_TRUST_LAN", default=False,
+    )
     # Ship the Content-Security-Policy as Report-Only instead of enforcing it.
     # The policy is enforced by default; this is a rollback switch for a
     # deployment that serves extra assets the stock policy does not cover

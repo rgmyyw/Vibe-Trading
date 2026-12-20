@@ -35,6 +35,7 @@ def clear_api_key(monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.delenv("API_AUTH_KEY", raising=False)
     monkeypatch.delenv("VIBE_TRADING_TRUST_DOCKER_LOOPBACK", raising=False)
+    monkeypatch.delenv("VIBE_TRADING_TRUST_LAN", raising=False)
     monkeypatch.delenv("VIBE_TRADING_ENABLE_SHELL_TOOLS", raising=False)
     monkeypatch.delenv("VIBE_TRADING_API_KEY", raising=False)
     reset_env_config()
@@ -133,6 +134,49 @@ def test_docker_network_peer_is_not_local_even_with_compose_trust_flag(
     )
 
     assert not api_server._is_local_client(request)
+
+
+def test_lan_client_is_local_only_with_trust_lan_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A private-LAN caller counts as local only when the operator opts in."""
+
+    request = SimpleNamespace(client=SimpleNamespace(host="192.168.1.20"))
+
+    assert not api_server._is_local_client(request)
+
+    monkeypatch.setenv("VIBE_TRADING_TRUST_LAN", "1")
+    reset_env_config()
+
+    assert api_server._is_local_client(request)
+    # The opt-in covers non-public addresses only.
+    public = SimpleNamespace(client=SimpleNamespace(host="8.8.8.8"))
+    assert not api_server._is_local_client(public)
+
+
+def test_lan_browser_dev_write_requires_trust_lan_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A LAN browser naming the machine's private address in Host needs the opt-in."""
+
+    client = TestClient(api_server.app, client=("192.168.1.20", 50000))
+    lan_request = {"headers": {"Host": "192.168.1.10:8899"}, "json": {}}
+
+    assert client.post("/sessions", **lan_request).status_code == 403
+
+    monkeypatch.setenv("VIBE_TRADING_TRUST_LAN", "1")
+    reset_env_config()
+
+    assert client.post("/sessions", **lan_request).status_code in {201, 501}
+
+
+def test_trust_lan_flag_keeps_public_host_untrusted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Opting in must not turn the DNS-rebinding Host gate into an allow-all."""
+
+    monkeypatch.setenv("VIBE_TRADING_TRUST_LAN", "1")
+    reset_env_config()
+
+    client = TestClient(api_server.app, client=("192.168.1.20", 50000))
+    response = client.post("/sessions", headers={"Host": "attacker.example:8899"}, json={})
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Untrusted local API host"
 
 
 def test_configured_api_key_required_for_sensitive_reads(
